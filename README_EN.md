@@ -18,6 +18,7 @@ Bingo is a cross-platform desktop application specifically designed for advertis
 - [Get Bingo](#get-bingo)
 - [Prerequisites: SDK Integration](#prerequisites-sdk-integration)
 - [Quick Start](#quick-start)
+- [Command Line Interface (CLI)](#command-line-interface-cli)
 - [Image Compression](#image-compression)
 - [Important Configuration Notes](#important-configuration-notes)
 - [Example Build Results](#example-build-results)
@@ -37,6 +38,8 @@ Bingo is a cross-platform desktop application specifically designed for advertis
 ✅ **Extreme Package Compression** - Built-in WebP image compression engine with Base122 encoding (reduces data expansion from ~33% with Base64 to ~14%), helping your ads easily meet platform file size limits
 
 ✅ **Zero Setup** - No complex build environment required, ready to use after installation; with SDK integrated, 4 steps take you from Cocos Creator to cross-platform ad assets
+
+✅ **Build & Deliver (VIP-only CLI)** - Built-in command line tool with `bingo.config.json` config file support and Cocos Creator build hooks; automatically produces all channel deliverables after the build finishes without opening the app, plugging seamlessly into CI/CD workflows
 
 ✅ **Simplified Professional Interface** - Supports Chinese/English switching and light/dark themes; platform specs and testing tools accessible on one screen, reducing learning and maintenance overhead
 
@@ -62,7 +65,7 @@ _Clear overview of ad channel material specifications_
 
 ## System Requirements
 
-✅ Supports Windows and macOS operating systems (only supports Apple Silicon M1/M2/M3/M4 chips)  
+✅ Supports Windows and macOS operating systems (supports Apple Silicon and Intel chips)  
 ✅ Supports Cocos Creator versions:
    - 2.4.11 and above
    - 3.8.0 and above
@@ -124,6 +127,23 @@ Register pause/resume callback functions. These callbacks are triggered in the f
 - In `onPause`, pause game animations, sound effects, and timers
 - In `onResume`, restore game state, or consider showing the end card directly
 
+### Analytics Interface (AppLovin only)
+
+#### 6. `trackEvent(eventName)` - Report Playable Analytics Events
+
+For [AppLovin Playable Analytics](https://support.axon.ai/en/growth/promoting-your-apps/creatives/playable-analytics-integration), report interaction events such as loading, display, challenge progress, and conversion.
+
+- Lifecycle events (loading, display, CTA, end card) are reported **automatically** by the SDK (`LOADING` / `LOADED` / `DISPLAYED` / `CTA_CLICKED` / `ENDCARD_SHOWN`) — no game-side work required.
+- In-game challenge events must be reported **manually**. Use optional chaining (this method is implemented only on the AppLovin channel and is `undefined` elsewhere, so optional chaining keeps it safe and avoids affecting other channels):
+
+```typescript
+PlayableSDK.trackEvent?.("CHALLENGE_STARTED");
+PlayableSDK.trackEvent?.("CHALLENGE_PASS_25"); // 25 / 50 / 75
+PlayableSDK.trackEvent?.("CHALLENGE_SOLVED");
+```
+
+> ⚠️ **Note**: Only AppLovin's predefined event names are valid (custom events do nothing). `CHALLENGE_FAILED` represents user failure only and **must not** be used for crashes, exceptions, or load failures. The `CHALLENGE_*` series requires `CHALLENGE_STARTED` to be fired first.
+
 ### Complete Example
 
 ```typescript
@@ -179,6 +199,32 @@ After completing SDK integration, just 4 steps to build your playable ads:
 4. After building, check the generated ad files in the output directory
 
 > 💡 **Tip**: Some channels (like Facebook, Google, TikTok, Unity Playworks) output ZIP packages, while others output single HTML files.
+
+## Command Line Interface (CLI)
+
+> **VIP-only feature**: The Bingo CLI is available only in the VIP version. Any CLI subcommand invoked on the trial build will prompt you to upgrade and exit with code 1.
+
+Bingo ships with a built-in command line interface. After Cocos Creator finishes the web-mobile build, it can directly produce playable ad deliverables for all ad platforms (Facebook, TikTok, Google, etc.) **without opening the desktop app**, making it a natural fit for CI/CD pipelines and Cocos Creator build hooks — a true "build once, deliver everywhere" workflow.
+
+```bash
+# Show version
+bingo --cli version
+
+# List all supported channels
+bingo --cli channels
+
+# Build playable ads (parameters can also be pre-configured in bingo.config.json)
+bingo --cli build --web-mobile ./build/web-mobile --output ./playable-ads --product MyGame --channels Facebook,TikTok
+```
+
+**Key features**:
+
+- **Headless build**: no windows are created; build progress and absolute output paths are printed to stdout (messages in English), with explicit exit codes (`0` success / `1` failure) for easy scripting and CI integration
+- **Config file**: place a `bingo.config.json` in your project root to persist build parameters; precedence: CLI arguments > config file > defaults
+- **Build hook integration**: supports Cocos Creator 3.x build extension `onAfterBuild` hooks and 2.x scripted builds, so deliverables are produced automatically with zero manual intervention
+- **In-app guide**: a new "Command Line Tool (CLI)" entry in the "Developer Options" card lets you copy a ready-to-use alias command with your local install path and common command examples, and open the full documentation
+
+> 📖 For the complete usage guide (macOS / Windows), parameter and config field reference, and Cocos Creator 2.x / 3.x integration examples, see the [CLI Documentation](./CLI.md)
 
 ## Image Compression
 
@@ -263,6 +309,22 @@ If you have any questions or feedback, feel free to contact me via:
 ## Changelog
 
 > Due to the lengthy Cocos Store review process, the store version may lag behind the trial version. To get the latest build, contact us as described in [Get Bingo](#get-bingo).
+
+### 2.0.6
+
+- **New CLI command line tool (VIP-only)**: supports `build` / `channels` / `version` / `help` subcommands for headless builds (no window created); English progress and output paths are written to stdout with explicit exit codes (`0` success / `1` failure), easy to wire into scripts and CI/CD
+- **New `bingo.config.json` config file**: persist build parameters in your project (web-mobile path, output directory, product info, channels, compression settings, etc.); precedence: CLI arguments > config file > defaults. The `BINGO_USER_DATA_DIR` environment variable can override the user data directory for CI / restricted environments
+- **New in-app CLI guide**: a "Command Line Tool (CLI)" entry in "Developer Options" lets VIP users copy a ready-to-use alias command with their local install path and common command examples, and open the full documentation; trial users see a feature intro and upgrade guidance
+- **New [CLI Documentation](./CLI.md)**: covers macOS / Windows invocation, parameter and config field reference, and Cocos Creator 2.x / 3.x build hook integration examples
+- **Build pipeline refactoring**: extracted an Electron-free core build pipeline shared by both the CLI and the desktop app; desktop build behavior and output remain identical
+
+### 2.0.5
+
+- **Added AppLovin Playable Analytics event tracking**: automatically reports loading and conversion events (`LOADING` / `LOADED` / `DISPLAYED` / `CTA_CLICKED` / `ENDCARD_SHOWN`), and exposes `PlayableSDK.trackEvent` so games can report challenge events (`CHALLENGE_STARTED` / `CHALLENGE_PASS_25/50/75` / `CHALLENGE_SOLVED`, etc.). All tracking calls are guarded by a safety check, take effect only on the AppLovin channel, and have zero impact on other channels
+- **Improved Unity Playworks encoding**: channels audited by uncompressed HTML size (e.g. Unity Playworks) now use Base122 encoding, reducing asset inflation from ~33% (Base64) to ~14% and meaningfully shrinking `source.html`
+- **Fixed style.css inlining compatibility**: the stylesheet link replacement now uses a regex that accepts both `<link ... />` and `<link ...>` tag formats, fixing a bug where CSS was not inlined for certain Cocos versions, causing mobile screen-fit to break
+- **UI improvements**: comprehensive layout overhaul including build-button pre-validation (disabled with tooltip when required fields are missing), CSS theme variables for consistent colors, keyboard accessibility for channel/compression selection (arrow-key navigation, ARIA attributes), and build-progress modal performance optimization
+- **Added macOS Intel build**: CI now produces a native macOS Intel (x64) build for non-Apple-Silicon users
 
 ### 2.0.4
 

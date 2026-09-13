@@ -18,6 +18,7 @@ Bingo 是一款专为广告开发者打造的跨平台桌面应用程序，它�
 - [获取 Bingo](#获取-bingo)
 - [前置准备：SDK 接入](#前置准备sdk-接入)
 - [快速入门](#快速入门)
+- [命令行工具 (CLI)](#命令行工具-cli)
 - [图片压缩功能](#图片压缩功能)
 - [重要配置说明](#重要配置说明)
 - [构建结果示例](#构建结果示例)
@@ -37,6 +38,8 @@ Bingo 是一款专为广告开发者打造的跨平台桌面应用程序，它�
 ✅ **极致包体压缩** - 内置 WebP 图片压缩引擎，并采用 Base122 编码内嵌资源（相比 Base64 膨胀率从约 33% 降至约 14%），帮助广告素材轻松达标各平台文件大小限制
 
 ✅ **零门槛上手** - 无需搭建复杂构建环境，安装即用；接入 SDK 后，4 步完成从 Cocos Creator 到跨平台广告素材的完整流程
+
+✅ **构建即交付（VIP 专属 CLI）** - 内置命令行工具，支持 `bingo.config.json` 配置文件与 Cocos Creator 构建钩子，构建完成后自动产出各渠道交付文件，无需打开应用，无缝接入 CI/CD 流程
 
 ✅ **简洁专业界面** - 支持中英文切换和亮色/暗色主题，平台素材规范与测试工具一屏查看，降低日常维护成本
 
@@ -62,7 +65,7 @@ _一目了然的广告渠道素材规范界面_
 
 ## 系统要求
 
-✅ 支持 Windows 和 macOS 操作系统（仅支持 Apple Silicon M1/M2/M3/M4 芯片）  
+✅ 支持 Windows 和 macOS 操作系统（支持 Apple Silicon 及 Intel 芯片）  
 ✅ 支持 Cocos Creator 版本:
    - 2.4.11 及以上版本
    - 3.8.0 及以上版本
@@ -124,6 +127,23 @@ if (PlayableSDK.channel === 'Facebook') {
 - 在 `onPause` 中暂停游戏动画、音效和计时器
 - 在 `onResume` 中恢复游戏状态，或考虑直接显示结束卡片
 
+### 数据埋点接口（AppLovin 专用）
+
+#### 6. `trackEvent(eventName)` - 上报 Playable Analytics 事件
+
+针对 [AppLovin Playable Analytics](https://support.axon.ai/en/growth/promoting-your-apps/creatives/playable-analytics-integration)，可上报加载、展示、挑战进度与转化等互动事件。
+
+- 加载、展示、CTA、结束卡片等生命周期事件已由 SDK **自动上报**（`LOADING` / `LOADED` / `DISPLAYED` / `CTA_CLICKED` / `ENDCARD_SHOWN`），无需游戏方处理。
+- 游戏内部的挑战类事件需**手动上报**，请使用可选链调用（该方法仅 AppLovin 渠道实现，其他渠道为 `undefined`，可选链可保证安全、不影响其他渠道）：
+
+```typescript
+PlayableSDK.trackEvent?.("CHALLENGE_STARTED");
+PlayableSDK.trackEvent?.("CHALLENGE_PASS_25"); // 25 / 50 / 75
+PlayableSDK.trackEvent?.("CHALLENGE_SOLVED");
+```
+
+> ⚠️ **注意**：仅支持 AppLovin 预定义事件名（自定义事件无效）；`CHALLENGE_FAILED` 仅表示用户主动失败，**不可**用于崩溃、异常、加载失败等技术错误；`CHALLENGE_*` 系列需先触发 `CHALLENGE_STARTED`。
+
 ### 完整示例
 
 ```typescript
@@ -179,6 +199,32 @@ PlayableSDK.onResume(() => {
 4. 构建完成后，在输出目录中查看生成的广告文件
 
 > 💡 **提示**：部分渠道（如 Facebook、Google、TikTok、Unity Playworks）会输出 ZIP 包，其他渠道输出单个 HTML 文件。
+
+## 命令行工具 (CLI)
+
+> **VIP 专属功能**：Bingo CLI 命令行工具仅 VIP 版本可用，体验版调用任何 CLI 子命令都会提示升级并以退出码 1 结束。
+
+Bingo 内置 CLI 命令行接口，可在 Cocos Creator 完成 web-mobile 构建之后，直接产出各广告平台（Facebook、TikTok、Google 等）的可玩广告交付文件，**无需打开桌面应用**，天然适合接入 CI/CD 与 Cocos Creator 构建钩子，实现「一键构建即交付」。
+
+```bash
+# 查看版本
+bingo --cli version
+
+# 列出全部支持的渠道
+bingo --cli channels
+
+# 构建可玩广告（参数也可通过 bingo.config.json 预配置）
+bingo --cli build --web-mobile ./build/web-mobile --output ./playable-ads --product MyGame --channels Facebook,TikTok
+```
+
+**核心特性**：
+
+- **headless 构建**：不创建任何窗口，构建进度与产物绝对路径输出到 stdout（界面输出为英文），退出码明确（`0` 成功 / `1` 失败），便于脚本与 CI 集成
+- **配置文件**：支持在工程根目录放置 `bingo.config.json` 固化构建参数，参数优先级：命令行 > 配置文件 > 默认值
+- **构建钩子接入**：支持 Cocos Creator 3.x 构建扩展 `onAfterBuild` 钩子与 2.x 脚本化构建，工程构建完成后自动产出交付文件，零人工干预
+- **应用内指引**：桌面应用「开发者选项」中新增「命令行工具 (CLI)」入口，可一键复制含本机安装路径的 alias 命令与常用命令示例，并可打开完整文档
+
+> 📖 完整的调用方式（macOS / Windows）、参数与配置字段说明、Cocos Creator 2.x / 3.x 接入示例，请参阅 [CLI 使用文档](./CLI.md)
 
 ## 图片压缩功能
 
@@ -263,6 +309,22 @@ TypeError: Cannot read properties of null (reading 'getAssembler')
 ## 更新日志
 
 > 由于 Cocos 商店审核周期较长，商店版本可能滞后于体验版。如需最新版本，可参照[获取 Bingo](#获取-bingo) 联系我们。
+
+### 2.0.6
+
+- **新增 CLI 命令行工具（VIP 专属）**：支持 `build` / `channels` / `version` / `help` 子命令，以 headless 模式（不创建窗口）构建可玩广告；英文进度与产物路径输出到 stdout，退出码明确（`0` 成功 / `1` 失败），方便接入脚本与 CI/CD
+- **新增 `bingo.config.json` 配置文件**：支持在工程中固化构建参数（web-mobile 路径、输出目录、产品信息、渠道、压缩设置等），参数优先级：命令行 > 配置文件 > 默认值；也支持 `BINGO_USER_DATA_DIR` 环境变量覆盖用户数据目录，适配 CI / 受限环境
+- **新增应用内 CLI 使用指南**：「开发者选项」新增「命令行工具 (CLI)」入口，VIP 用户可一键复制含本机安装路径的 alias 命令与常用命令示例，并可打开完整文档；体验版用户展示功能简介与升级引导
+- **新增 [CLI 使用文档](./CLI.md)**：涵盖 macOS / Windows 调用方式、参数与配置说明、Cocos Creator 2.x / 3.x 构建钩子接入示例
+- **重构构建管线**：抽取无 Electron 依赖的核心构建管线，CLI 与桌面版共用同一构建流程，桌面版构建行为与产物完全一致
+
+### 2.0.5
+
+- **新增 AppLovin Playable Analytics 事件埋点**：自动上报加载与转化事件（`LOADING` / `LOADED` / `DISPLAYED` / `CTA_CLICKED` / `ENDCARD_SHOWN`），并通过 `PlayableSDK.trackEvent` 支持游戏上报挑战类事件（`CHALLENGE_STARTED` / `CHALLENGE_PASS_25/50/75` / `CHALLENGE_SOLVED` 等）。所有埋点均带安全检查，仅在 AppLovin 渠道生效，对其他渠道零影响
+- **优化 Unity Playworks 编码策略**：对以未压缩 HTML 大小为审核标准的渠道（如 Unity Playworks）改用 Base122 编码，将内嵌资源膨胀率从约 33%（Base64）进一步降至约 14%，有效减小 `source.html` 体积
+- **修复 style.css 内联兼容性**：构建时内联样式的匹配逻辑改为正则，同时兼容 `<link ... />` 与 `<link ...>` 两种标签格式，修复部分 Cocos 版本生成的 HTML 样式未能正确内联、导致移动端屏幕适配失效的问题
+- **UI 优化**：全面改进主界面布局，新增构建按钮前置验证（必填项未填时禁用并提示），引入 CSS 主题变量统一配色，优化渠道/压缩模式的键盘可访问性（方向键导航、ARIA 属性），以及构建进度弹窗性能优化
+- **新增 macOS Intel 构建**：CI 新增 macOS Intel（x64）构建任务，支持非 Apple Silicon 用户
 
 ### 2.0.4
 
