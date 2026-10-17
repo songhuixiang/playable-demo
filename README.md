@@ -310,6 +310,16 @@ TypeError: Cannot read properties of null (reading 'getAssembler')
 
 > 由于 Cocos 商店审核周期较长，商店版本可能滞后于体验版。如需最新版本，可参照[获取 Bingo](#获取-bingo) 联系我们。
 
+### 2.0.7
+
+- **修复 Google 渠道「第四方调用无效（Invalid fourth-party call）」拒审**：移除 `ExitApi.exit()` 失败后回退 `window.open` 直跳商店的逻辑，退出商店严格只走 Google 官方 `ExitApi.exit()`，符合 Google 包内禁止未授权外部调用的政策
+- **新增 Google 上传前审计工具**：`tools/google-audit` 基于 CDP 本地模拟 `ExitApi` 正常 / 不可用两种场景，自动校验跳转与网络请求行为，退出码可直接接入提交门禁与 CI
+- **优化 Google 产物结构**：改用与 Facebook 一致的 ZIP 包输出（`index.html` + 相对路径加载 `zip.js`），不再注入 `<base href>`，避免 CSP 冲突导致的「Unapproved third-party call」拒审（Cocos Creator 2.x / 3.x 均已适配）
+- **消除 Google h5validator 校验警告**：产物自动注入内联 1×1 透明 GIF 懒加载占位符（`loading="lazy"`，data URI 不产生网络请求），消除「Asset preloading」建议项警告，且不影响游戏运行
+- **全渠道跳转合规治理**：移除所有渠道 `download()` 中的浏览器兜底跳转（`window.open` / `window.location` / 动态 `<a>`），CTA 严格通过各平台宿主 API 触发（MRAID 系渠道统一使用 `mraid.open()`），符合 Meta、Google、TikTok、Pangle 等平台「素材中不得包含 JavaScript 跳转」的审核要求，显著降低拒审风险
+- **ironSource 渠道迁移至 MRAID 3.0**：遵循 ironSource 最新官方规范，从已废弃的 DAPI 迁移至 MRAID 3.0（head 注入 `mraid.js`，必选监听 `stateChange` / `viewableChange` / `audioVolumeChange`，首次 viewable 后才启动游戏，CTA 使用 `mraid.open(HTTPS URL)`）；应用内素材规范文案同步更新
+- **优化 ZIP 产物可复现性**：固定 ZIP 条目时间戳（1980-01-01）与 UNIX 平台属性，相同输入多次构建产物字节级一致、MD5 保持稳定，便于版本比对与 CI 缓存
+
 ### 2.0.6
 
 - **新增 CLI 命令行工具（VIP 专属）**：支持 `build` / `channels` / `version` / `help` 子命令，以 headless 模式（不创建窗口）构建可玩广告；英文进度与产物路径输出到 stdout，退出码明确（`0` 成功 / `1` 失败），方便接入脚本与 CI/CD

@@ -310,6 +310,16 @@ If you have any questions or feedback, feel free to contact me via:
 
 > Due to the lengthy Cocos Store review process, the store version may lag behind the trial version. To get the latest build, contact us as described in [Get Bingo](#get-bingo).
 
+### 2.0.7
+
+- **Fixed Google "Invalid fourth-party call" rejection**: removed the unsafe `window.open` fallback that fired after `ExitApi.exit()` failed; store exits now go strictly through Google's official `ExitApi.exit()`, complying with Google's policy against unauthorized external calls inside the package
+- **New Google pre-upload audit tool**: `tools/google-audit` uses CDP to locally simulate both normal and unavailable `ExitApi` states, automatically validating redirects and network requests; its exit code can be wired directly into commit gates and CI pipelines
+- **Improved Google output structure**: Google now uses the same ZIP package layout as Facebook (`index.html` + `zip.js` loaded via relative path) with no `<base href>` injection, avoiding CSP conflicts that caused "Unapproved third-party call" rejections (adapted for both Cocos Creator 2.x and 3.x)
+- **Eliminated Google h5validator warning**: outputs now inject an inline 1×1 transparent lazy-loading GIF placeholder (`loading="lazy"`, a data URI with no network request), clearing the "[Recommended] Asset preloading" warning with zero impact on gameplay
+- **Channel-wide CTA compliance overhaul**: removed browser fallback redirects (`window.open` / `window.location` / dynamic `<a>`) from `download()` across all channels; the CTA now fires strictly through each platform's host API (MRAID channels uniformly use `mraid.open()`), complying with the "no JavaScript redirect in assets" policies of Meta, Google, TikTok, Pangle and others and meaningfully reducing rejection risk
+- **Migrated ironSource channel to MRAID 3.0**: following ironSource's latest official spec, migrated from the deprecated DAPI to MRAID 3.0 (the head injects `mraid.js`; required `stateChange` / `viewableChange` / `audioVolumeChange` listeners; the game starts only after the first viewable event; the CTA uses `mraid.open(HTTPS URL)`); the in-app material requirements text was updated accordingly
+- **Improved ZIP reproducibility**: pinned ZIP entry timestamps (1980-01-01) and UNIX platform attributes so the same inputs produce byte-identical archives with stable MD5 hashes across builds, making version diffing and CI caching reliable
+
 ### 2.0.6
 
 - **New CLI command line tool (VIP-only)**: supports `build` / `channels` / `version` / `help` subcommands for headless builds (no window created); English progress and output paths are written to stdout with explicit exit codes (`0` success / `1` failure), easy to wire into scripts and CI/CD
